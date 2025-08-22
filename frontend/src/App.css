@@ -1,0 +1,258 @@
+.App {
+  text-align: center;
+  background-color: #282c34;
+  color: white;
+  min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+}
+
+.App-header {
+  padding: 20px;
+  margin: 0 auto;
+  max-width: 1200px;
+}
+
+.input-section {
+  margin: 20px 0;
+}
+
+.input-section input {
+  margin: 5px;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 16px;
+}
+
+.input-section button {
+  padding: 10px 20px;
+  background-color: #4CAF50;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.input-section button:hover {
+  background-color: #45a049;
+}
+
+.input-section button:disabled {
+  background-color: #cccccc;
+  cursor: not-allowed;
+}
+
+/* タブスタイル */
+.tab-section {
+  margin-top: 30px;
+}
+
+.tab-buttons {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20px;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tab, .active-tab {
+  padding: 12px 24px;
+  border: none;
+  cursor: pointer;
+  border-radius: 8px;
+  font-weight: bold;
+  transition: all 0.3s ease;
+  font-size: 16px;
+}
+
+.tab {
+  background-color: #555555;
+  color: white;
+}
+
+.tab:hover {
+  background-color: #666666;
+}
+
+.active-tab {
+  background-color: #4CAF50;
+  color: white;
+}
+
+.tab-content {
+  margin-top: 20px;
+}
+
+/* レイアウト表示 */
+.layout-view {
+  margin: 20px 0;
+}
+
+.screenshot-container {
+  position: relative;
+}
+
+/* テーブルスタイル */
+.table-container {
+  overflow-x: auto;
+  margin-bottom: 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 20px;
+  min-width: 800px;
+  background-color: white;
+}
+
+thead {
+  background-color: #1a237e;
+}
+
+th {
+  background-color: #1a237e;
+  color: white;
+  border: 1px solid #ddd;
+  padding: 12px 8px;
+  font-weight: bold;
+  text-align: center;
+  font-size: 14px;
+}
+
+td {
+  background-color: white;
+  color: black;
+  border: 1px solid #ddd;
+  padding: 8px;
+  text-align: center;
+  vertical-align: middle;
+  font-size: 13px;
+}
+
+/* 黒背景の画像セル */
+td:nth-child(5) {
+  background-color: #000000 !important;
+  padding: 8px;
+}
+
+tr:nth-child(even) {
+  background-color: #f9f9f9;
+}
+
+tr:hover {
+  background-color: #f0f0f0;
+}
+
+.url-cell {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.url-cell a {
+  color: #1976d2;
+  text-decoration: none;
+}
+
+.url-cell a:hover {
+  text-decoration: underline;
+}
+
+/* レスポンシブ対応 */
+@media (max-width: 768px) {
+  .App-header {
+    padding: 10px;
+    padding-top: 80px;
+  }
+
+  .input-section input[type="text"] {
+    width: 100% !important;
+    margin-right: 0;
+    margin-bottom: 10px;
+    box-sizing: border-box;
+  }
+
+  .input-section input[type="password"] {
+    width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  .input-section button {
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .mobile-hide {
+    display: none !important;
+  }
+
+  .mobile-table {
+    font-size: 12px;
+  }
+
+  .mobile-table table {
+    min-width: 600px;
+  }
+
+  .mobile-table th,
+  .mobile-table td {
+    padding: 6px;
+    font-size: 11px;
+  }
+
+  .tab-buttons {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .tab, .active-tab {
+    width: 200px;
+    margin: 5px 0;
+  }
+
+  /* 固定ヘッダーの調整 */
+  .App-header {
+    padding-top: 100px;
+  }
+}
+
+/* ローディングアニメーション */
+@keyframes pulse {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.loading {
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+/* スクロールバーのスタイル */
+.table-container::-webkit-scrollbar {
+  height: 8px;
+}
+
+.table-container::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 4px;
+}
+
+.table-container::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 4px;
+}
+
+.table-container::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
