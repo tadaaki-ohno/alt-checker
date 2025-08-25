@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import DOMPurify from 'dompurify';
 import './App.css';
 
 function App() {
@@ -10,10 +11,12 @@ function App() {
   const [activeTab, setActiveTab] = useState('layout');
   const [basicAuth, setBasicAuth] = useState({ username: '', password: '' });
 
-  const [hoveredImageId, setHoveredImageId] = useState(null);
-  const [altDisplayData, setAltDisplayData] = useState(null);
+  // 状態管理をuseRefベースに変更
+  const hoveredImageIdRef = useRef(null);
+  const altDisplayDataRef = useRef(null);
   const stableTimeoutRef = useRef(null);
   const isHoveringRef = useRef(false);
+  const [forceUpdate, setForceUpdate] = useState(0); // 強制再レンダリング用
 
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
 
@@ -24,29 +27,70 @@ function App() {
   }, []);
 
   const handleImageHover = useCallback((imageData, isEntering) => {
-    if (isEntering) {
-      if (hoveredImageId === imageData?.id) return;
+    try {
+      if (isEntering) {
+        if (hoveredImageIdRef.current === imageData?.id) return;
+        
+        // 既存のタイマーをクリア
+        if (stableTimeoutRef.current) {
+          clearTimeout(stableTimeoutRef.current);
+          stableTimeoutRef.current = null;
+        }
+        
+        isHoveringRef.current = true;
+        hoveredImageIdRef.current = imageData?.id;
+        altDisplayDataRef.current = imageData;
+        
+        // 次のフレームで強制再レンダリング
+        requestAnimationFrame(() => {
+          setForceUpdate(prev => prev + 1);
+        });
+      } else {
+        // 既存のタイマーをクリア
+        if (stableTimeoutRef.current) {
+          clearTimeout(stableTimeoutRef.current);
+          stableTimeoutRef.current = null;
+        }
+        
+        isHoveringRef.current = false;
+        
+        // 遅延を入れてから状態をクリア
+        stableTimeoutRef.current = setTimeout(() => {
+          if (!isHoveringRef.current) {
+            hoveredImageIdRef.current = null;
+            altDisplayDataRef.current = null;
+            
+            // 次のフレームで強制再レンダリング
+            requestAnimationFrame(() => {
+              setForceUpdate(prev => prev + 1);
+            });
+          }
+        }, 100); // 遅延を100msに増加
+      }
+    } catch (error) {
+      console.error('handleImageHover error:', error);
+      // エラーが発生した場合は状態をリセット
+      hoveredImageIdRef.current = null;
+      altDisplayDataRef.current = null;
+      isHoveringRef.current = false;
+      
+      // 次のフレームで強制再レンダリング
+      requestAnimationFrame(() => {
+        setForceUpdate(prev => prev + 1);
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
       if (stableTimeoutRef.current) {
         clearTimeout(stableTimeoutRef.current);
         stableTimeoutRef.current = null;
       }
-      isHoveringRef.current = true;
-      setHoveredImageId(imageData?.id);
-      setAltDisplayData(imageData);
-    } else {
+      // コンポーネントのアンマウント時に状態をリセット
+      hoveredImageIdRef.current = null;
+      altDisplayDataRef.current = null;
       isHoveringRef.current = false;
-      stableTimeoutRef.current = setTimeout(() => {
-        if (!isHoveringRef.current) {
-          setHoveredImageId(null);
-          setAltDisplayData(null);
-        }
-      }, 300);
-    }
-  }, [hoveredImageId]);
-
-  useEffect(() => {
-    return () => {
-      if (stableTimeoutRef.current) clearTimeout(stableTimeoutRef.current);
     };
   }, []);
 
@@ -103,7 +147,6 @@ function App() {
           <thead>
             <tr>
               <th>レイアウト番号</th>
-              <th>ID</th>
               <th>画像プレビュー</th>
               <th>alt属性</th>
               <th>ステータス</th>
@@ -122,17 +165,14 @@ function App() {
                   }}>
                     #{index + 1}
                   </td>
-                  <td>{index + 1}</td>
-                  <td>
-                    <img 
-                      src={image.base64} // 修正：ヘッダ付きのデータをそのまま使う
-                      alt={image.alt || 'プレビュー'}
-                      style={{width: isMobile ? '60px' : '100px', height: 'auto', border: '1px solid #ddd'}}
-                      loading="lazy"
-                    />
+                  <td style={{fontSize: isMobile ? '12px' : '14px'}}>
+                    {image.base64 && image.base64.startsWith('data:image') ? 
+                      <img src={image.base64} alt="プレビュー" style={{width: isMobile ? '60px' : '100px', height: 'auto', border: '1px solid #ddd'}} loading="lazy" /> : 
+                      'プレビューなし'
+                    }
                   </td>
                   <td style={{fontSize: isMobile ? '12px' : '14px'}}>
-                    {image.alt || ''}
+                    {DOMPurify.sanitize(image.alt || '')}
                   </td>
                   <td style={{
                     color: status === '設定済み' ? 'green' : 'red',
@@ -141,9 +181,9 @@ function App() {
                   }}>
                     {status}
                   </td>
-                  <td className={`url-cell ${isMobile ? 'mobile-hide' : ''}`}>
-                    <a href={image.src} target="_blank" rel="noopener noreferrer">
-                      {image.src}
+                  <td className={`url-cell ${isMobile ? 'mobile-hide' : ''}`} style={{ backgroundColor: 'inherit' }}>
+                    <a href={DOMPurify.sanitize(image.src)} target="_blank" rel="noopener noreferrer">
+                      {DOMPurify.sanitize(image.src)}
                     </a>
                   </td>
                 </tr>
@@ -185,7 +225,7 @@ function App() {
           textAlign: 'center',
           boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
         }}>
-          🎯 重要：番号に{isMobile ? 'タップ' : 'カーソルをあわせる'}と上部にAlt詳細が表示されます！
+          🎯 重要：番号に{isMobile ? 'タップ' : 'カーソルをあわせる'}と上部に詳細なAlt情報が表示されます！
         </div>
 
         <div className="screenshot-container" style={{ 
@@ -225,7 +265,7 @@ function App() {
             };
             
             return (
-              <div key={coord.id}>
+              <div key={`${coord.src}-${coord.x}-${coord.y}`}>
                 <div
                   style={{
                     position: 'absolute',
@@ -262,6 +302,7 @@ function App() {
                     textAlign: 'center',
                     userSelect: 'none'
                   }}
+                  // 基本的なホバー機能を復活 - 段階的なデバッグ用
                   onMouseEnter={(e) => {
                     e.stopPropagation();
                     handleImageHover(imageData, true);
@@ -273,12 +314,18 @@ function App() {
                   onClick={(e) => {
                     e.stopPropagation();
                     if (isMobile) {
-                      if (hoveredImageId === imageData.id) {
-                        setHoveredImageId(null);
-                        setAltDisplayData(null);
+                      if (hoveredImageIdRef.current === imageData.id) {
+                        hoveredImageIdRef.current = null;
+                        altDisplayDataRef.current = null;
+                        requestAnimationFrame(() => {
+                          setForceUpdate(prev => prev + 1);
+                        });
                       } else {
-                        setHoveredImageId(imageData.id);
-                        setAltDisplayData(imageData);
+                        hoveredImageIdRef.current = imageData.id;
+                        altDisplayDataRef.current = imageData;
+                        requestAnimationFrame(() => {
+                          setForceUpdate(prev => prev + 1);
+                        });
                       }
                     }
                   }}
@@ -324,105 +371,141 @@ function App() {
 
   return (
     <div className="App">
-      <div 
-        style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 9999,
-          backgroundColor: altDisplayData ? 'rgba(0,0,0,0.95)' : 'rgba(0,0,0,0.7)',
-          color: 'white',
-          padding: isMobile ? '12px 16px' : '16px 24px',
-          borderBottom: altDisplayData ? '3px solid #4CAF50' : '2px solid #333',
-          boxShadow: '0 4px 16px rgba(0,0,0,0.6)',
-          backdropFilter: 'blur(8px)',
-          pointerEvents: 'none',
-          minHeight: '60px',
-          display: 'flex',
-          alignItems: 'center',
-          transition: 'all 0.3s ease'
-        }}
-      >
-        <div style={{
-          maxWidth: '1200px',
-          margin: '0 auto',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '20px',
-          flexWrap: 'wrap',
-          width: '100%'
-        }}>
-          {altDisplayData ? (
-            <>
-              <div style={{ 
-                fontWeight: 'bold', 
-                fontSize: isMobile ? '16px' : '20px',
-                color: '#FFD700',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px'
+      {/* 条件付きレンダリングをより安全に */}
+      {altDisplayDataRef.current && (
+        <div 
+          key={`alt-display-${forceUpdate}`}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 9999,
+            backgroundColor: 'rgba(0,0,0,0.95)',
+            color: 'white',
+            padding: isMobile ? '12px 16px' : '16px 24px',
+            borderBottom: '3px solid #4CAF50',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.6)',
+            backdropFilter: 'blur(8px)',
+            minHeight: '60px',
+            display: 'flex',
+            alignItems: 'center',
+            transition: 'all 0.3s ease'
+          }}
+        >
+          <div style={{
+            maxWidth: '1200px',
+            margin: '0 auto',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '20px',
+            flexWrap: 'wrap',
+            width: '100%'
+          }}>
+            <div style={{ 
+              fontWeight: 'bold', 
+              fontSize: isMobile ? '16px' : '20px',
+              color: '#FFD700',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              🖼️ 画像 #{altDisplayDataRef.current.index}
+              <span style={{
+                backgroundColor: altDisplayDataRef.current.alt ? '#4CAF50' : '#F44336',
+                color: 'white',
+                padding: '2px 8px',
+                borderRadius: '12px',
+                fontSize: '12px',
+                fontWeight: 'normal'
               }}>
-                🖼️ 画像 #{altDisplayData.index}
-                <span style={{
-                  backgroundColor: altDisplayData.alt ? '#4CAF50' : '#F44336',
-                  color: 'white',
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                  fontSize: '12px',
-                  fontWeight: 'normal'
-                }}>
-                  {altDisplayData.alt ? 'ALT設定済み' : 'ALT未設定'}
-                </span>
-              </div>
-              
-              <div style={{ flex: 1, minWidth: '200px' }}>
-                <div style={{ 
-                  fontSize: isMobile ? '12px' : '14px',
-                  color: '#B8B8B8',
-                  marginBottom: '4px'
-                }}>
-                  ALT属性:
-                </div>
-                <div style={{ 
-                  color: altDisplayData.alt ? '#90EE90' : '#FFB6C1',
-                  fontSize: isMobile ? '14px' : '16px',
-                  fontWeight: 'bold',
-                  maxHeight: '60px',
-                  overflowY: 'auto',
-                  backgroundColor: 'rgba(255,255,255,0.1)',
-                  padding: '6px 10px',
-                  borderRadius: '4px'
-                }}>
-                  {altDisplayData.alt || '❌ ALT属性が設定されていません'}
-                </div>
-              </div>
-              
+                {altDisplayDataRef.current.alt ? 'ALT設定済み' : 'ALT未設定'}
+              </span>
+            </div>
+            
+            <div style={{ flex: 1, minWidth: '200px' }}>
               <div style={{ 
-                fontSize: isMobile ? '11px' : '13px', 
-                color: '#AAA',
-                display: 'flex',
-                gap: '15px',
-                flexWrap: 'wrap'
+                fontSize: isMobile ? '12px' : '14px',
+                color: '#B8B8B8',
+                marginBottom: '4px'
               }}>
-                <span>📏 {altDisplayData.width}×{altDisplayData.height}px</span>
-                <span>📍 ({altDisplayData.x}, {altDisplayData.y})</span>
-                <span>📊 {altDisplayData.area?.toLocaleString()}px²</span>
-                <span>📄 {altDisplayData.filename}</span>
+                ALT属性:
               </div>
-            </>
-          ) : (
+              <div style={{ 
+                color: altDisplayDataRef.current.alt ? '#90EE90' : '#FFB6C1',
+                fontSize: isMobile ? '14px' : '16px',
+                fontWeight: 'bold',
+                maxHeight: '60px',
+                overflowY: 'auto',
+                backgroundColor: 'rgba(255,255,255,0.1)',
+                padding: '6px 10px',
+                borderRadius: '4px'
+              }}>
+                {DOMPurify.sanitize(altDisplayDataRef.current.alt || '❌ ALT属性が設定されていません')}
+              </div>
+            </div>
+            
+            <div style={{ 
+              fontSize: isMobile ? '11px' : '13px', 
+              color: '#AAA',
+              display: 'flex',
+              gap: '15px',
+              flexWrap: 'wrap'
+            }}>
+              <span>📏 {altDisplayDataRef.current.width}×{altDisplayDataRef.current.height}px</span>
+              <span>📍 ({altDisplayDataRef.current.x}, {altDisplayDataRef.current.y})</span>
+              <span>📊 {altDisplayDataRef.current.area?.toLocaleString()}px²</span>
+              <span>📄 {altDisplayDataRef.current.filename}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!altDisplayDataRef.current && (
+        <div 
+          key={`alt-placeholder-${forceUpdate}`}
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 9999,
+            backgroundColor: 'rgba(0,0,0,0.7)',
+            color: 'white',
+            padding: isMobile ? '12px 16px' : '16px 24px',
+            borderBottom: '2px solid #333',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.6)',
+            minHeight: '60px',
+            display: 'flex',
+            alignItems: 'center',
+            transition: 'all 0.3s ease'
+          }}
+        >
+          <div style={{
+            maxWidth: '1200px',
+            margin: '0 auto',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '20px',
+            flexWrap: 'wrap',
+            width: '100%'
+          }}>
             <div style={{
               fontSize: isMobile ? '14px' : '16px',
               color: '#AAA',
               textAlign: 'center',
-              width: '100%'
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '10px'
             }}>
-              画像番号にカーソルを合わせると詳細情報が表示されます
+              <span>🎯</span>
+              <span>画像番号に{isMobile ? 'タップ' : 'カーソルをあわせる'}と詳細情報が表示されます</span>
             </div>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       <header className="App-header" style={{ paddingTop: '80px' }}>
         <h1 style={{fontSize: isMobile ? '24px' : '32px'}}>アクセシビリティチェックツール</h1>
@@ -492,42 +575,7 @@ function App() {
             </div>
           </div>
 
-          {loading && (
-            <div style={{ 
-              marginTop: '20px', 
-              width: '100%',
-              maxWidth: '500px',
-              margin: '20px auto 0 auto'
-            }}>
-              <div style={{ 
-                marginBottom: '8px', 
-                fontSize: isMobile ? '14px' : '16px', 
-                color: '#ccc',
-                display: 'flex',
-                justifyContent: 'space-between',
-                textAlign: 'center'
-              }}>
-                <span>{loadingStep}</span>
-                <span>{loadingProgress}%</span>
-              </div>
-              <div style={{
-                width: '100%',
-                height: '12px',
-                backgroundColor: '#333',
-                borderRadius: '6px',
-                overflow: 'hidden'
-              }}>
-                <div style={{
-                  width: `${loadingProgress}%`,
-                  height: '100%',
-                  backgroundColor: loadingProgress < 30 ? '#ff9800' : 
-                                 loadingProgress < 70 ? '#2196F3' : '#4CAF50',
-                  transition: 'width 0.5s ease',
-                  borderRadius: '6px'
-                }}></div>
-              </div>
-            </div>
-          )}
+          
         </div>
 
         {captureData && (

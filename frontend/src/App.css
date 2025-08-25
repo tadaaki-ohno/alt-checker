@@ -163,6 +163,27 @@ tr:hover {
   text-decoration: underline;
 }
 
+/* 進捗表示のパルスアニメーション */
+@keyframes pulse {
+  0% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: translateY(-50%) scale(1.2);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+  }
+}
+
+/* 進捗バーのスムーズな色変化 */
+.progress-bar {
+  transition: background-color 0.3s ease;
+}
+
 /* レスポンシブ対応 */
 @media (max-width: 768px) {
   .App-header {
@@ -218,6 +239,11 @@ tr:hover {
   /* 固定ヘッダーの調整 */
   .App-header {
     padding-top: 100px;
+  }
+
+  .progress-container {
+    max-width: 100% !important;
+    margin: 15px 10px 0 10px !important;
   }
 }
 
