@@ -133,11 +133,33 @@ function App() {
 
   const getSortedCoordinates = useMemo(() => {
     if (!captureData?.coordinates) return [];
-    return [...captureData.coordinates].map((coord, originalIndex) => ({
-      ...coord,
-      id: `img-${originalIndex}`,
-      area: coord.width * coord.height
-    })).sort((a, b) => a.y - b.y);
+    
+    // 基本的なデータの重複チェック（座標ベース）
+    const uniqueCoordinates = [];
+    const seen = new Set();
+    
+    captureData.coordinates.forEach((coord, originalIndex) => {
+      // 座標の許容誤差を含むキー生成
+      const tolerance = 5; // 5pxの許容誤差
+      const roundedX = Math.round(coord.x / tolerance) * tolerance;
+      const roundedY = Math.round(coord.y / tolerance) * tolerance;
+      const key = `${coord.src}-${roundedX}-${roundedY}`;
+      
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueCoordinates.push({
+          ...coord,
+          id: `img-${originalIndex}`,
+          area: coord.width * coord.height,
+          originalIndex
+        });
+      }
+    });
+    
+    console.log(`元のデータ数: ${captureData.coordinates.length}`);
+    console.log(`重複除去後のデータ数: ${uniqueCoordinates.length}`);
+    
+    return uniqueCoordinates.sort((a, b) => a.y - b.y);
   }, [captureData]);
 
   const ListViewComponent = () => (
@@ -214,6 +236,36 @@ function App() {
       <div className="layout-view">
         <h2>レイアウト表示</h2>
         
+        {/* 色分け説明をここに移動 */}
+        <div style={{ 
+          marginBottom: '20px', 
+          display: 'flex', 
+          gap: isMobile ? '10px' : '20px',
+          flexDirection: isMobile ? 'column' : 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexWrap: 'wrap'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <div style={{ 
+              width: '20px', 
+              height: '20px', 
+              backgroundColor: '#4CAF50', 
+              marginRight: '8px' 
+            }}></div>
+            ALT設定済み
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <div style={{ 
+              width: '20px', 
+              height: '20px', 
+              backgroundColor: '#F44336', 
+              marginRight: '8px' 
+            }}></div>
+            ALT未設定
+          </div>
+        </div>
+        
         <div style={{ 
           marginBottom: '20px', 
           padding: isMobile ? '15px' : '20px',
@@ -225,7 +277,7 @@ function App() {
           textAlign: 'center',
           boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
         }}>
-          🎯 重要：番号に{isMobile ? 'タップ' : 'カーソルをあわせる'}と上部に詳細なAlt情報が表示されます！
+          番号に{isMobile ? 'タップ' : 'カーソルをあわせる'}と上部に詳細なAlt情報が表示されます
         </div>
 
         <div className="screenshot-container" style={{ 
@@ -251,6 +303,7 @@ function App() {
           {imageLoaded && getSortedCoordinates.map((coord, index) => {
             const hasAlt = coord.alt && coord.alt.trim();
             const scaleFactor = isMobile ? 0.7 : 1;
+            
             const imageData = {
               id: coord.id,
               index: index + 1,
@@ -261,11 +314,14 @@ function App() {
               height: coord.height,
               x: coord.x,
               y: coord.y,
-              area: coord.area
+              area: coord.area,
+              isDuplicate: false, // 重複データの判定は削除
+              duplicateCount: 0, // 重複データの判定は削除
+              isFooter: false // フッター要素の判定は削除
             };
             
             return (
-              <div key={`${coord.src}-${coord.x}-${coord.y}`}>
+              <div key={coord.id}>
                 <div
                   style={{
                     position: 'absolute',
@@ -302,6 +358,7 @@ function App() {
                     textAlign: 'center',
                     userSelect: 'none'
                   }}
+                  title={hasAlt ? 'ALT設定済み' : 'ALT未設定'}
                   // 基本的なホバー機能を復活 - 段階的なデバッグ用
                   onMouseEnter={(e) => {
                     e.stopPropagation();
@@ -330,41 +387,13 @@ function App() {
                     }
                   }}
                 >
-                  #{index + 1}
+                  {`#${index + 1}`}
                 </div>
               </div>
             );
           })}
         </div>
         
-        <div style={{ marginTop: '20px' }}>
-          <div style={{ 
-            display: 'flex', 
-            gap: isMobile ? '10px' : '20px',
-            flexDirection: isMobile ? 'column' : 'row',
-            alignItems: isMobile ? 'flex-start' : 'center',
-            justifyContent: 'center'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <div style={{ 
-                width: '20px', 
-                height: '20px', 
-                backgroundColor: '#4CAF50', 
-                marginRight: '8px' 
-              }}></div>
-              ALT設定済み
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center' }}>
-              <div style={{ 
-                width: '20px', 
-                height: '20px', 
-                backgroundColor: '#F44336', 
-                marginRight: '8px' 
-              }}></div>
-              ALT未設定
-            </div>
-          </div>
-        </div>
       </div>
     );
   };
@@ -508,8 +537,9 @@ function App() {
       )}
 
       <header className="App-header" style={{ paddingTop: '80px' }}>
-        <h1 style={{fontSize: isMobile ? '24px' : '32px'}}>アクセシビリティチェックツール</h1>
+        <h1 style={{fontSize: isMobile ? '24px' : '32px'}}>ALTチェックツール</h1>
         
+        {/* 入力セクション - 常に表示 */}
         <div className="input-section">
           <input
             type="text"
@@ -575,9 +605,90 @@ function App() {
             </div>
           </div>
 
-          
+          {/* ローディング表示 */}
+          {loading && (
+            <div style={{ 
+              marginTop: '20px', 
+              width: '100%',
+              maxWidth: '600px',
+              margin: '20px auto 0 auto',
+              backgroundColor: 'rgba(0,0,0,0.1)',
+              padding: '20px',
+              borderRadius: '12px',
+              border: '1px solid rgba(255,255,255,0.2)'
+            }}>
+              <div style={{ 
+                marginBottom: '15px', 
+                fontSize: isMobile ? '16px' : '18px', 
+                color: '#333',
+                fontWeight: 'bold',
+                textAlign: 'center'
+              }}>
+                🔄 処理中...
+              </div>
+              
+              <div style={{ 
+                marginBottom: '12px', 
+                fontSize: isMobile ? '14px' : '16px', 
+                color: '#666',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginBottom: '15px'
+              }}>
+                <span style={{ textAlign: 'center' }}>{loadingStep}</span>
+              </div>
+              
+              <div style={{
+                width: '100%',
+                height: '16px',
+                backgroundColor: '#e0e0e0',
+                borderRadius: '8px',
+                overflow: 'hidden',
+                boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.1)'
+              }}>
+                <div style={{
+                  width: `${loadingProgress}%`,
+                  height: '100%',
+                  backgroundColor: loadingProgress < 30 ? '#ff9800' : 
+                                 loadingProgress < 70 ? '#2196F3' : '#4CAF50',
+                  transition: 'width 0.6s ease, background-color 0.3s ease',
+                  borderRadius: '8px',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+                  position: 'relative'
+                }}>
+                  {loadingProgress > 10 && (
+                    <div style={{
+                      position: 'absolute',
+                      right: '8px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      width: '4px',
+                      height: '4px',
+                      backgroundColor: 'rgba(255,255,255,0.8)',
+                      borderRadius: '50%',
+                      animation: 'pulse 1.5s infinite'
+                    }} />
+                  )}
+                </div>
+              </div>
+              
+              <div style={{
+                marginTop: '12px',
+                fontSize: isMobile ? '12px' : '14px',
+                color: '#888',
+                textAlign: 'center',
+                fontStyle: 'italic'
+              }}>
+                {loadingProgress < 30 ? '🔄 初期化中...' :
+                 loadingProgress < 70 ? '📡 データ取得中...' :
+                 '✨ 最終処理中...'}
+              </div>
+            </div>
+          )}
         </div>
 
+        {/* キャプチャデータ表示 - データがある場合のみ表示 */}
         {captureData && (
           <div className="tab-section" style={{ marginTop: '20px' }}>
             <div className="tab-buttons">
